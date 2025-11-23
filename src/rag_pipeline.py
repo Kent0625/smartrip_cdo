@@ -1,10 +1,10 @@
 import json
 import pandas as pd
 import google.generativeai as genai
-from .prompts import EXTRACTION_PROMPT, GENERATION_PROMPT
+from prompts import EXTRACTION_PROMPT, GENERATION_PROMPT
 
 class SmartTripRAG:
-    def __init__(self, api_key, data_path="cdo_attractions.csv"):
+    def __init__(self, api_key, data_path="cdo_attractions_revised2.1.csv"):
         self.data_path = data_path
         self.df = pd.read_csv(data_path)
         genai.configure(api_key=api_key)
@@ -44,24 +44,32 @@ class SmartTripRAG:
         budget = constraints.get("budget", 5000)
         interests = constraints.get("interests", [])
         
-        # Filter by Budget (Cost <= Budget) - Simple heuristic: individual activity cost shouldn't exceed total budget
-        # In a real app, we might sum costs, but here we filter affordable items.
-        filtered_df = self.df[self.df['cost'] <= budget].copy()
+        # Helper to clean price
+        def parse_price(price_str):
+            if pd.isna(price_str): return 0
+            if isinstance(price_str, (int, float)): return price_str
+            # Remove non-numeric chars except digits
+            clean_str = ''.join(filter(str.isdigit, str(price_str)))
+            return int(clean_str) if clean_str else 0
+
+        # Create a temporary cost column for filtering
+        self.df['parsed_cost'] = self.df['Maximum Price Estimate'].apply(parse_price)
+        
+        # Filter by Budget
+        filtered_df = self.df[self.df['parsed_cost'] <= budget].copy()
         
         # Filter by Interests (Category matching)
-        # If interests are provided, boost or filter. Here we'll do a soft filter: 
-        # Include items that match interests OR are highly rated (> 4.5) generic attractions
         if interests:
-            # Normalize strings for comparison
             interests_lower = [i.lower() for i in interests]
             
             def match_interest(row):
-                return row['category'].lower() in interests_lower or row['rating'] >= 4.7
+                # Check if any interest is in the category string (pipe separated)
+                categories = str(row['category']).lower()
+                return any(interest in categories for interest in interests_lower) or row['rating'] >= 4.7
             
             filtered_df = filtered_df[filtered_df.apply(match_interest, axis=1)]
         
         if filtered_df.empty:
-            # Fallback to top rated if filtering is too strict
             return self.df.nlargest(5, 'rating')
             
         return filtered_df
@@ -93,11 +101,3 @@ class SmartTripRAG:
         # Stage 2
         filtered_df = self.stage2_deterministic_filtering(constraints)
         
-        # Stage 3
-        itinerary = self.stage3_generate_itinerary(constraints, filtered_df)
-        
-        return {
-            "constraints": constraints,
-            "filtered_data": filtered_df,
-            "itinerary": itinerary
-        }

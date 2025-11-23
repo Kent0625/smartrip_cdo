@@ -22,7 +22,15 @@ with st.sidebar:
     st.header("Settings")
     
     # Try to get API key from secrets, env, or input
-    api_key = st.secrets.get("GOOGLE_API_KEY") or os.getenv("GOOGLE_API_KEY")
+    api_key = None
+    try:
+        api_key = st.secrets.get("GOOGLE_API_KEY")
+    except Exception:
+        pass
+        
+    if not api_key:
+        api_key = os.getenv("GOOGLE_API_KEY")
+        
     if not api_key:
         api_key = st.text_input("Enter Google Gemini API Key", type="password")
         if not api_key:
@@ -70,7 +78,7 @@ if st.button("Generate Itinerary", type="primary"):
                     
                     with c2:
                         st.markdown("**Stage 2: Filtered Attractions (Deterministic)**")
-                        st.dataframe(results["filtered_data"][["name", "category", "cost", "rating"]])
+                        st.dataframe(results["filtered_data"][["name", "category", "parsed_cost", "rating"]])
                         st.caption(f"Found {len(results['filtered_data'])} matching attractions.")
                         
             except Exception as e:

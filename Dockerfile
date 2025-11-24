@@ -9,6 +9,7 @@ RUN apt-get update && apt-get install -y \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt ./
+COPY cdo_attractions_revised2.1.csv ./
 COPY src/ ./src/
 
 RUN pip3 install -r requirements.txt

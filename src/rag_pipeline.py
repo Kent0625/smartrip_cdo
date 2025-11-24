@@ -9,7 +9,7 @@ class SmartTripRAG:
         self.api_key = api_key
         self.csv_path = csv_path
         genai.configure(api_key=self.api_key)
-        self.model = genai.GenerativeModel('gemini-1.5-flash')
+        self.model = genai.GenerativeModel('gemini-1.5-flash-001')
         self.df = pd.read_csv(self.csv_path)
         
         # Data Cleaning

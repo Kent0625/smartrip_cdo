@@ -2,7 +2,7 @@ import pandas as pd
 import google.generativeai as genai
 import json
 import os
-from src.prompts import EXTRACTION_PROMPT, GENERATION_PROMPT
+from prompts import EXTRACTION_PROMPT, GENERATION_PROMPT
 
 class SmartTripRAG:
     def __init__(self, api_key, csv_path):

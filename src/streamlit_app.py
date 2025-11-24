@@ -90,12 +90,23 @@ if user_query:
             with st.spinner("Planning your adventure..."):
                 try:
                     # Initialize RAG
-                    # Path to CSV is one level up from this script
-                    csv_path = os.path.join(os.path.dirname(__file__), '..', 'cdo_attractions_revised2.1.csv')
+                    # Determine path to CSV
+                    current_dir = os.path.dirname(os.path.abspath(__file__))
+                    possible_paths = [
+                        os.path.join(current_dir, '..', 'cdo_attractions_revised2.1.csv'), # From src/../
+                        os.path.join(current_dir, 'cdo_attractions_revised2.1.csv'),       # In src/
+                        os.path.join(os.getcwd(), 'cdo_attractions_revised2.1.csv')        # In CWD
+                    ]
+                    
+                    csv_path = None
+                    for path in possible_paths:
+                        if os.path.exists(path):
+                            csv_path = path
+                            break
                     
                     # Verify CSV exists
-                    if not os.path.exists(csv_path):
-                        st.error(f"Database file not found at: {csv_path}")
+                    if not csv_path:
+                        st.error(f"Database file not found. Searched in: {possible_paths}")
                         st.stop()
 
                     rag = SmartTripRAG(api_key=api_key, csv_path=csv_path)
@@ -123,3 +134,4 @@ if user_query:
                             
                 except Exception as e:
                     st.error(f"An error occurred: {str(e)}")
+

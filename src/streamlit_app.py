@@ -1,89 +1,84 @@
-import streamlit as st
 import pandas as pd
+import google.generativeai as genai
+import json
 import os
-from rag_pipeline import SmartTripRAG
+from src.prompts import EXTRACTION_PROMPT, GENERATION_PROMPT
 
-# Page Config
-st.set_page_config(
-    page_title="SmartTrip CDO",
-    page_icon="🌴",
-    layout="wide"
-)
-
-# Title and Header
-st.title("🌴 SmartTrip CDO: AI Travel Planner")
-st.markdown("""
-Welcome to **SmartTrip CDO**, your intelligent travel companion for Cagayan de Oro!
-Enter your travel preferences below, and our AI will generate a personalized itinerary for you.
-""")
-
-# Sidebar for API Key and Debugging
-with st.sidebar:
-    st.header("Settings")
-    
-    # Try to get API key from secrets, env, or input
-    api_key = None
-    try:
-        api_key = st.secrets.get("GOOGLE_API_KEY")
-    except Exception:
-        pass
+class SmartTripRAG:
+    def __init__(self, api_key, csv_path):
+        self.api_key = api_key
+        self.csv_path = csv_path
+        genai.configure(api_key=self.api_key)
+        self.model = genai.GenerativeModel('gemini-1.5-flash')
+        self.df = pd.read_csv(self.csv_path)
         
-    if not api_key:
-        api_key = os.getenv("GOOGLE_API_KEY")
+        # Data Cleaning
+        # Remove empty rows if any (the file seems to have many commas at the end)
+        self.df = self.df.dropna(subset=['name'])
         
-    if not api_key:
-        api_key = st.text_input("Enter Google Gemini API Key", type="password")
-        if not api_key:
-            st.warning("Please enter your API Key to proceed.")
-            st.stop()
-    
-    st.success("API Key Loaded!")
-    
-    st.divider()
-    show_debug = st.checkbox("Show Debug Info (Pipeline Stages)")
+        # Clean price columns: remove '?' and other non-numeric chars, convert to float
+        def clean_price(price_str):
+            if pd.isna(price_str):
+                return 0.0
+            # Remove non-numeric characters except decimal point
+            clean_str = ''.join(c for c in str(price_str) if c.isdigit() or c == '.')
+            return float(clean_str) if clean_str else 0.0
 
-# Main Interface
-user_query = st.text_area(
-    "Describe your ideal trip:",
-    placeholder="I want a 2-day adventure trip with my friends. We have a budget of 3000 pesos each and love nature.",
-    height=100
-)
+        self.df['min_price'] = self.df['Minimum Price Estimate'].apply(clean_price)
+        self.df['max_price'] = self.df['Maximum Price Estimate'].apply(clean_price)
 
-if st.button("Generate Itinerary", type="primary"):
-    if not user_query:
-        st.error("Please enter a trip description.")
-    else:
-        with st.spinner("Planning your perfect trip..."):
-            try:
-                # Initialize Pipeline
-                rag = SmartTripRAG(api_key=api_key)
-                
-                # Run Pipeline
-                results = rag.run_pipeline(user_query)
-                
-                # Display Results
-                st.subheader("✨ Your Personalized Itinerary")
-                st.markdown(results["itinerary"])
-                
-                # Debug / Explanation Section
-                if show_debug:
-                    st.divider()
-                    st.subheader("🔧 System Internals (Debug View)")
-                    
-                    c1, c2 = st.columns(2)
-                    
-                    with c1:
-                        st.markdown("**Stage 1: Extracted Constraints (JSON)**")
-                        st.json(results["constraints"])
-                    
-                    with c2:
-                        st.markdown("**Stage 2: Filtered Attractions (Deterministic)**")
-                        st.dataframe(results["filtered_data"][["name", "category", "parsed_cost", "rating"]])
-                        st.caption(f"Found {len(results['filtered_data'])} matching attractions.")
-                        
-            except Exception as e:
-                st.error(f"An error occurred: {e}")
+    def stage1_extract_constraints(self, user_query):
+        # === GENAI COMPONENT: INTENT EXTRACTION ===
+        response = self.model.generate_content(f"{EXTRACTION_PROMPT}\nUser Input: {user_query}")
+        try:
+            # Clean up potential markdown code blocks
+            text = response.text.strip()
+            if text.startswith("```json"):
+                text = text[7:]
+            if text.endswith("```"):
+                text = text[:-3]
+            constraints = json.loads(text)
+            return constraints
+        except Exception as e:
+            print(f"Error parsing JSON: {e}")
+            return {"budget": 5000, "duration": 8, "interests": [], "group_type": "solo"}
 
-# Footer
-st.divider()
-st.markdown("SmartTrip CDO Research Project | Powered by Gemini 1.5 Flash")
+    def stage2_deterministic_filtering(self, constraints):
+        # === DETERMINISTIC COMPONENT: PANDAS FILTERING (SAFETY LAYER) ===
+        budget = constraints.get("budget", 5000)
+        interests = constraints.get("interests", [])
+        
+        # Filter by budget: Use min_price as the threshold
+        # We keep attractions where the minimum price is within the budget
+        filtered_df = self.df[self.df['min_price'] <= budget].copy()
+        
+        # Filter by interests if specified
+        if interests:
+            # Case-insensitive partial match across multiple columns
+            pattern = '|'.join(interests)
+            
+            # Check category and best_for columns
+            mask = (
+                filtered_df['category'].str.contains(pattern, case=False, na=False) | 
+                filtered_df['best_for'].str.contains(pattern, case=False, na=False) |
+                filtered_df['description'].str.contains(pattern, case=False, na=False)
+            )
+            filtered_df = filtered_df[mask]
+        
+        # If filtering removes everything, fall back to budget only
+        if filtered_df.empty:
+            filtered_df = self.df[self.df['min_price'] <= budget].copy()
+            
+        return filtered_df
+
+    def stage3_generate_itinerary(self, constraints, filtered_df):
+        # === GENAI COMPONENT: GROUNDED GENERATION ===
+        attractions_list = filtered_df.to_dict(orient='records')
+        
+        prompt = GENERATION_PROMPT.format(
+            attractions_list=json.dumps(attractions_list, indent=2),
+            user_constraints=json.dumps(constraints, indent=2)
+        )
+        
+        response = self.model.generate_content(prompt)
+        return response.text

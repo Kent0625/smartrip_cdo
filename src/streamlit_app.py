@@ -3,6 +3,7 @@ import os
 import pandas as pd
 from dotenv import load_dotenv
 from rag_pipeline import SmartTripRAG
+from PIL import Image
 
 load_dotenv()
 
@@ -14,95 +15,169 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
-# Custom CSS for aesthetics
+# === CUSTOM CSS & ASSETS ===
+
+# Load Logo (if exists)
+current_dir = os.path.dirname(os.path.abspath(__file__))
+logo_path = os.path.join(current_dir, "assets", "logo.png")
+if not os.path.exists(logo_path):
+    # Fallback if running from root
+    logo_path = "src/assets/logo.png"
+
 st.markdown("""
     <style>
-    .main {
-        background-color: #f8f9fa;
-    }
-    .stButton>button {
-        width: 100%;
-        background-color: #ff4b4b;
-        color: white;
-        border-radius: 10px;
-    }
-    .stTextInput>div>div>input {
-        border-radius: 10px;
-    }
-    h1 {
-        color: #ff4b4b;
-        font-family: 'Helvetica Neue', sans-serif;
-    }
-    h2, h3 {
+    @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap');
+
+    html, body, [class*="css"] {
+        font-family: 'Poppins', sans-serif;
         color: #333;
     }
-    .stChatInputContainer {
-        padding-bottom: 20px;
+    
+    /* Main container */
+    .main {
+        background-color: #f9fafb;
     }
+
+    /* Header Styling */
+    h1 {
+        color: #003366; /* Primary Blue */
+        font-weight: 600;
+    }
+    
+    /* Button Styling */
+    .stButton>button {
+        width: 100%;
+        background-color: #CC0000; /* Secondary Red */
+        color: white;
+        border: none;
+        padding: 10px 20px;
+        border-radius: 12px;
+        font-weight: 500;
+        transition: all 0.3s ease;
+    }
+    .stButton>button:hover {
+        background-color: #990000;
+        transform: translateY(-2px);
+        box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+    }
+    
+    /* Chat Input Styling */
+    .stTextInput>div>div>input {
+        border-radius: 25px;
+        border: 1px solid #e5e7eb;
+        padding: 10px 20px;
+    }
+    
+    /* Sidebar Styling */
+    [data-testid="stSidebar"] {
+        background-color: #ffffff;
+        border-right: 1px solid #e5e7eb;
+    }
+    
+    /* Message Bubbles */
+    .user-message {
+        background-color: #e0e7ff;
+        padding: 15px;
+        border-radius: 15px 15px 0 15px;
+        margin-bottom: 10px;
+        color: #333;
+    }
+    .assistant-message {
+        background-color: #ffffff;
+        padding: 15px;
+        border-radius: 15px 15px 15px 0;
+        margin-bottom: 10px;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        border: 1px solid #f3f4f6;
+    }
+    
+    /* Info Box */
+    .stAlert {
+        border-radius: 10px;
+        border: none;
+        background-color: #eff6ff;
+        color: #1e3a8a;
+    }
+    
     </style>
     """, unsafe_allow_html=True)
 
-# Sidebar
+# === SIDEBAR ===
 with st.sidebar:
-    st.title("⚙️ Configuration")
+    # Logo Display
+    if os.path.exists(logo_path):
+        st.image(logo_path, use_column_width=True)
+    else:
+        st.title("SmartTrip CDO")
     
-    # Check for env var for easier testing
+    st.markdown("### ⚙️ Configuration")
+    
     env_api_key = os.getenv("GEMINI_API_KEY", "")
     api_key = st.text_input("Gemini API Key", value=env_api_key, type="password", help="Enter your Google Gemini API Key")
     
     st.divider()
     
-    debug_mode = st.toggle("Debug Mode", value=False, help="Show intermediate RAG steps")
+    debug_mode = st.toggle("Debug Mode", value=False)
     
-    st.markdown("---")
-    st.markdown("### About")
+    st.markdown("### ℹ️ About")
     st.info(
-        "SmartTrip CDO is a Static RAG system that generates personalized "
-        "travel itineraries for Cagayan de Oro City."
+        "**SmartTrip CDO** creates personalized "
+        "Cagayan de Oro itineraries using AI + curated local data."
     )
     
-    if st.button("Clear Chat History", type="primary"):
+    if st.button("Clear Chat History", type="secondary"):
         st.session_state.messages = []
         st.rerun()
 
-# Main Content
-st.title("🌴 SmartTrip CDO: AI Travel Planner")
-st.markdown("Welcome to your personalized travel assistant for Cagayan de Oro! Tell us what you're looking for.")
+# === MAIN CONTENT ===
+
+# Header Area
+col1, col2 = st.columns([1, 5])
+with col1:
+    if os.path.exists(logo_path):
+        st.image(logo_path, width=80)
+with col2:
+    st.title("SmartTrip CDO")
+    st.markdown("*Your Intelligent Travel Companion for the City of Golden Friendship*")
+
+st.divider()
 
 # Initialize Session State
 if "messages" not in st.session_state:
     st.session_state.messages = []
+    # Add an initial greeting if empty
+    st.session_state.messages.append({
+        "role": "assistant", 
+        "content": "Maayong buntag! 👋 I'm your local CDO guide. Tell me your budget, interests, and how much time you have, and I'll plan your perfect trip!"
+    })
 
 # Display Chat History
 for message in st.session_state.messages:
-    with st.chat_message(message["role"]):
+    role = message["role"]
+    with st.chat_message(role):
         st.markdown(message["content"])
-        # If this message has debug info attached (stored in a separate way? or just appended)
-        # For simplicity, we'll show debug info immediately after the response in the loop if we stored it,
-        # but here we just render the text. Debug info is transient for the current turn usually.
 
-# Input
-user_query = st.chat_input("Describe your ideal trip (e.g., 'I have 5000 pesos and want to see nature spots for 8 hours')")
+# Input Area
+user_query = st.chat_input("e.g., 'I have 5000 pesos, love nature, and have 8 hours'")
 
 if user_query:
     if not api_key:
-        st.error("Please enter your Gemini API Key in the sidebar to proceed.")
+        st.warning("⚠️ Please enter your Gemini API Key in the sidebar to start planning.")
     else:
-        # Add user message to chat
+        # Add user message
         st.session_state.messages.append({"role": "user", "content": user_query})
         with st.chat_message("user"):
             st.markdown(user_query)
         
         with st.chat_message("assistant"):
-            with st.spinner("Planning your adventure..."):
+            with st.spinner("🗺️ Crafting your itinerary..."):
                 try:
                     # Initialize RAG
-                    # Determine path to CSV
                     current_dir = os.path.dirname(os.path.abspath(__file__))
                     possible_paths = [
-                        os.path.join(current_dir, '..', 'cdo_attractions_revised2.1.csv'), # From src/../
-                        os.path.join(current_dir, 'cdo_attractions_revised2.1.csv'),       # In src/
-                        os.path.join(os.getcwd(), 'cdo_attractions_revised2.1.csv')        # In CWD
+                        os.path.join(current_dir, '..', 'cdo_attractions_revised2.1.csv'),
+                        os.path.join(current_dir, 'cdo_attractions_revised2.1.csv'),
+                        os.path.join(os.getcwd(), 'cdo_attractions_revised2.1.csv')
                     ]
                     
                     csv_path = None
@@ -111,34 +186,31 @@ if user_query:
                             csv_path = path
                             break
                     
-                    # Verify CSV exists
                     if not csv_path:
-                        st.error(f"Database file not found. Searched in: {possible_paths}")
+                        st.error("❌ Database file not found. Please contact support.")
                         st.stop()
 
                     rag = SmartTripRAG(api_key=api_key, csv_path=csv_path)
                     
-                    # Stage 1: Extraction
+                    # RAG Pipeline
                     constraints = rag.stage1_extract_constraints(user_query)
-                    
-                    # Stage 2: Filtering
                     filtered_df = rag.stage2_deterministic_filtering(constraints)
                     
-                    # Stage 3: Generation
-                    itinerary = rag.stage3_generate_itinerary(constraints, filtered_df)
+                    if filtered_df.empty:
+                        response_text = "I couldn't find any attractions matching your specific criteria. Try adjusting your budget or interests!"
+                    else:
+                        response_text = rag.stage3_generate_itinerary(constraints, filtered_df)
                     
-                    st.markdown(itinerary)
-                    st.session_state.messages.append({"role": "assistant", "content": itinerary})
+                    st.markdown(response_text)
+                    st.session_state.messages.append({"role": "assistant", "content": response_text})
                     
-                    # Debug Info (Only shows for the latest query)
+                    # Debug Info
                     if debug_mode:
-                        with st.expander("🔍 Debug Information", expanded=True):
-                            st.subheader("Stage 1: Extracted Constraints")
+                        with st.expander("🔍 Backend Logic", expanded=False):
+                            st.caption("Extracted Constraints")
                             st.json(constraints)
-                            
-                            st.subheader(f"Stage 2: Filtered Attractions ({len(filtered_df)} found)")
+                            st.caption(f"Filtered Database ({len(filtered_df)} matches)")
                             st.dataframe(filtered_df[['name', 'category', 'min_price', 'location_cluster']])
                             
                 except Exception as e:
                     st.error(f"An error occurred: {str(e)}")
-

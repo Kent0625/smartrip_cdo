@@ -1,7 +1,10 @@
 import streamlit as st
 import os
 import pandas as pd
+from dotenv import load_dotenv
 from rag_pipeline import SmartTripRAG
+
+load_dotenv()
 
 # Page Config
 st.set_page_config(
@@ -57,6 +60,10 @@ with st.sidebar:
         "SmartTrip CDO is a Static RAG system that generates personalized "
         "travel itineraries for Cagayan de Oro City."
     )
+    
+    if st.button("Clear Chat History", type="primary"):
+        st.session_state.messages = []
+        st.rerun()
 
 # Main Content
 st.title("🌴 SmartTrip CDO: AI Travel Planner")

@@ -9,7 +9,7 @@ class SmartTripRAG:
         self.api_key = api_key
         self.csv_path = csv_path
         genai.configure(api_key=self.api_key)
-        self.model = genai.GenerativeModel('gemini-1.5-flash-001')
+        self.model = genai.GenerativeModel('gemini-2.5-flash')
         self.df = pd.read_csv(self.csv_path)
         
         # Data Cleaning
@@ -29,15 +29,20 @@ class SmartTripRAG:
 
     def stage1_extract_constraints(self, user_query):
         # === GENAI COMPONENT: INTENT EXTRACTION ===
-        response = self.model.generate_content(f"{EXTRACTION_PROMPT}\nUser Input: {user_query}")
+        # Use JSON mode for reliability
         try:
-            # Clean up potential markdown code blocks
-            text = response.text.strip()
-            if text.startswith("```json"):
-                text = text[7:]
-            if text.endswith("```"):
-                text = text[:-3]
-            constraints = json.loads(text)
+            response = self.model.generate_content(
+                f"{EXTRACTION_PROMPT}\nUser Input: {user_query}",
+                generation_config=genai.GenerationConfig(response_mime_type="application/json")
+            )
+            constraints = json.loads(response.text)
+            
+            # Apply defaults if keys are missing or None
+            if not constraints.get("budget"): constraints["budget"] = 5000
+            if not constraints.get("duration"): constraints["duration"] = 8
+            if constraints.get("interests") is None: constraints["interests"] = []
+            if not constraints.get("group_type"): constraints["group_type"] = "solo"
+            
             return constraints
         except Exception as e:
             print(f"Error parsing JSON: {e}")

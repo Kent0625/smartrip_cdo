@@ -113,7 +113,14 @@ st.markdown("""
 with st.sidebar:
     # Logo Display
     if os.path.exists(logo_path):
-        st.image(logo_path, use_column_width=True)
+        if logo_path.endswith(".svg"):
+            try:
+                with open(logo_path, "r", encoding="utf-8") as f:
+                    st.image(f.read(), use_column_width=True)
+            except Exception:
+                st.image(logo_path, use_column_width=True)
+        else:
+            st.image(logo_path, use_column_width=True)
     else:
         st.title("SmartTrip CDO")
     
@@ -142,7 +149,14 @@ with st.sidebar:
 col1, col2 = st.columns([1, 5])
 with col1:
     if os.path.exists(logo_path):
-        st.image(logo_path, width=80)
+        if logo_path.endswith(".svg"):
+            try:
+                with open(logo_path, "r", encoding="utf-8") as f:
+                    st.image(f.read(), width=80)
+            except:
+                st.image(logo_path, width=80)
+        else:
+            st.image(logo_path, width=80)
 with col2:
     st.title("SmartTrip CDO")
     st.markdown("*Your Intelligent Travel Companion for the City of Golden Friendship*")

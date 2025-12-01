@@ -19,11 +19,11 @@ st.set_page_config(
 
 # Load Logo (if exists)
 current_dir = os.path.dirname(os.path.abspath(__file__))
-logo_path = os.path.join(current_dir, "assets", "logo.png")
+logo_path = os.path.join(current_dir, "assets", "final_logo.svg")
 
 if not os.path.exists(logo_path):
     # Fallback if running from root
-    logo_path = "src/assets/logo.png"
+    logo_path = "src/assets/final_logo.svg"
 
 st.markdown("""
     <style>

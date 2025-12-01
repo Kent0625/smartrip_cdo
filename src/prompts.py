@@ -23,4 +23,5 @@ User Constraints:
 {user_constraints}
 
 Format the output as a clean, engaging itinerary.
+IMPORTANT: When stating prices, ALWAYS use the Philippine Peso symbol "₱" (e.g., ₱500). Never use "?" or generic symbols. If the source data contains "?", replace it with "₱".
 """

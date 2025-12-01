@@ -4,6 +4,7 @@ import pandas as pd
 from dotenv import load_dotenv
 from rag_pipeline import SmartTripRAG
 from PIL import Image
+import base64
 
 load_dotenv()
 
@@ -16,6 +17,11 @@ st.set_page_config(
 )
 
 # === CUSTOM CSS & ASSETS ===
+
+def get_base64_logo(file_path):
+    with open(file_path, "rb") as f:
+        data = f.read()
+    return base64.b64encode(data).decode()
 
 # Load Logo (if exists)
 current_dir = os.path.dirname(os.path.abspath(__file__))
@@ -115,10 +121,10 @@ with st.sidebar:
     if os.path.exists(logo_path):
         if logo_path.endswith(".svg"):
             try:
-                with open(logo_path, "r", encoding="utf-8") as f:
-                    st.image(f.read(), use_column_width=True)
-            except Exception:
-                st.image(logo_path, use_column_width=True)
+                b64_logo = get_base64_logo(logo_path)
+                st.markdown(f'<img src="data:image/svg+xml;base64,{b64_logo}" style="width: 100%; max-width: 300px;">', unsafe_allow_html=True)
+            except Exception as e:
+                st.error(f"Error loading logo: {e}")
         else:
             st.image(logo_path, use_column_width=True)
     else:
@@ -151,8 +157,8 @@ with col1:
     if os.path.exists(logo_path):
         if logo_path.endswith(".svg"):
             try:
-                with open(logo_path, "r", encoding="utf-8") as f:
-                    st.image(f.read(), width=80)
+                b64_logo = get_base64_logo(logo_path)
+                st.markdown(f'<img src="data:image/svg+xml;base64,{b64_logo}" width="80">', unsafe_allow_html=True)
             except:
                 st.image(logo_path, width=80)
         else:

@@ -4,7 +4,6 @@ import pandas as pd
 from dotenv import load_dotenv
 from rag_pipeline import SmartTripRAG
 from PIL import Image
-import base64
 
 load_dotenv()
 
@@ -18,24 +17,13 @@ st.set_page_config(
 
 # === CUSTOM CSS & ASSETS ===
 
-def get_base64_logo(file_path):
-    with open(file_path, "rb") as f:
-        data = f.read()
-    return base64.b64encode(data).decode()
-
 # Load Logo (if exists)
 current_dir = os.path.dirname(os.path.abspath(__file__))
-# Try final_logo.svg first, then logo.png
-logo_path = os.path.join(current_dir, "assets", "final_logo.svg")
-if not os.path.exists(logo_path):
-    logo_path = os.path.join(current_dir, "assets", "logo.png")
+logo_path = os.path.join(current_dir, "assets", "logo.png")
 
 if not os.path.exists(logo_path):
     # Fallback if running from root
-    if os.path.exists("src/assets/final_logo.svg"):
-        logo_path = "src/assets/final_logo.svg"
-    else:
-        logo_path = "src/assets/logo.png"
+    logo_path = "src/assets/logo.png"
 
 st.markdown("""
     <style>
@@ -119,14 +107,7 @@ st.markdown("""
 with st.sidebar:
     # Logo Display
     if os.path.exists(logo_path):
-        if logo_path.endswith(".svg"):
-            try:
-                b64_logo = get_base64_logo(logo_path)
-                st.markdown(f'<img src="data:image/svg+xml;base64,{b64_logo}" style="width: 100%; max-width: 300px;">', unsafe_allow_html=True)
-            except Exception as e:
-                st.error(f"Error loading logo: {e}")
-        else:
-            st.image(logo_path, use_column_width=True)
+        st.image(logo_path, use_column_width=True)
     else:
         st.title("SmartTrip CDO")
     
@@ -155,14 +136,7 @@ with st.sidebar:
 col1, col2 = st.columns([1, 5])
 with col1:
     if os.path.exists(logo_path):
-        if logo_path.endswith(".svg"):
-            try:
-                b64_logo = get_base64_logo(logo_path)
-                st.markdown(f'<img src="data:image/svg+xml;base64,{b64_logo}" width="80">', unsafe_allow_html=True)
-            except:
-                st.image(logo_path, width=80)
-        else:
-            st.image(logo_path, width=80)
+        st.image(logo_path, width=80)
 with col2:
     st.title("SmartTrip CDO")
     st.markdown("*Your Intelligent Travel Companion for the City of Golden Friendship*")

@@ -17,13 +17,18 @@ st.set_page_config(
 
 # === CUSTOM CSS & ASSETS ===
 
-# Load Logo (if exists)
+# Load Logo
 current_dir = os.path.dirname(os.path.abspath(__file__))
-logo_path = os.path.join(current_dir, "assets", "logo.png")
+possible_logo_paths = [
+    os.path.join(current_dir, "logo.png"),  # Absolute path if streamlit_app.py is in src/
+    "src/logo.png",                          # Relative path from project root
+]
 
-if not os.path.exists(logo_path):
-    # Fallback if running from root
-    logo_path = "src/assets/logo.png"
+logo_path = None
+for path in possible_logo_paths:
+    if os.path.exists(path):
+        logo_path = path
+        break
 
 st.markdown("""
     <style>
@@ -31,24 +36,24 @@ st.markdown("""
 
     html, body, [class*="css"] {
         font-family: 'Poppins', sans-serif;
-        color: #333;
     }
     
     /* Main container */
     .main {
-        background-color: #f9fafb;
+        /* background-color managed by Streamlit theme */
     }
 
     /* Header Styling */
     h1 {
-        color: #003366; /* Primary Blue */
+        /* color managed by Streamlit theme */
         font-weight: 600;
     }
     
     /* Button Styling */
     .stButton>button {
         width: 100%;
-        background-color: #CC0000; /* Secondary Red */
+        /* Secondary Red - keeping as brand color, usually visible on dark/light */
+        background-color: #CC0000; 
         color: white;
         border: none;
         padding: 10px 20px;
@@ -71,50 +76,64 @@ st.markdown("""
     
     /* Sidebar Styling */
     [data-testid="stSidebar"] {
-        background-color: #ffffff;
+        /* background-color managed by Streamlit theme */
         border-right: 1px solid #e5e7eb;
     }
-    
+
+    /* Logo visibility fix for dark mode (white background PNG) */
+    section[data-testid="stSidebar"] > div > div > img,
+    div[data-testid="stImage"] > img {
+        background-color: rgba(255, 255, 255, 0.95) !important; /* Stronger white background */
+        padding: 10px !important;
+        border-radius: 8px !important;
+    }
+
+
     /* Message Bubbles */
     .user-message {
-        background-color: #e0e7ff;
+        background-color: #e0e7ff; /* Keeping light blue for distinction */
         padding: 15px;
         border-radius: 15px 15px 0 15px;
         margin-bottom: 10px;
-        color: #333;
+        color: #1f2937; /* Dark gray text ensures readability on light blue bg in both modes */
     }
     .assistant-message {
-        background-color: #ffffff;
+        background-color: var(--secondary-background-color);
         padding: 15px;
         border-radius: 15px 15px 15px 0;
         margin-bottom: 10px;
         box-shadow: 0 2px 4px rgba(0,0,0,0.05);
         border: 1px solid #f3f4f6;
+        color: var(--text-color);
     }
     
     /* Info Box */
     .stAlert {
         border-radius: 10px;
         border: none;
-        background-color: #eff6ff;
-        color: #1e3a8a;
+        /* background/color managed by Streamlit for st.info/st.warning/etc */
     }
-    
     </style>
     """, unsafe_allow_html=True)
 
 # === SIDEBAR ===
 with st.sidebar:
     # Logo Display
-    if os.path.exists(logo_path):
+    if logo_path:
         st.image(logo_path, use_column_width=True)
     else:
         st.title("SmartTrip CDO")
     
     st.markdown("### ⚙️ Configuration")
     
-    env_api_key = os.getenv("GEMINI_API_KEY", "")
-    api_key = st.text_input("Gemini API Key", value=env_api_key, type="password", help="Enter your Google Gemini API Key")
+    # API Key Handling (Secrets/Env)
+    if "GEMINI_API_KEY" in st.secrets:
+        api_key = st.secrets["GEMINI_API_KEY"]
+    else:
+        api_key = os.getenv("GEMINI_API_KEY", "")
+
+    if not api_key:
+        st.error("Missing GEMINI_API_KEY in .streamlit/secrets.toml or environment.")
     
     st.divider()
     
@@ -135,7 +154,7 @@ with st.sidebar:
 # Header Area
 col1, col2 = st.columns([1, 5])
 with col1:
-    if os.path.exists(logo_path):
+    if logo_path:
         st.image(logo_path, width=80)
 with col2:
     st.title("SmartTrip CDO")
@@ -163,7 +182,7 @@ user_query = st.chat_input("e.g., 'I have 5000 pesos, love nature, and have 8 ho
 
 if user_query:
     if not api_key:
-        st.warning("⚠️ Please enter your Gemini API Key in the sidebar to start planning.")
+        st.warning("⚠️ API Key missing. Please configure secrets.toml.")
     else:
         # Add user message
         st.session_state.messages.append({"role": "user", "content": user_query})

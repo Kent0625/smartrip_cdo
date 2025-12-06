@@ -126,18 +126,11 @@ with st.sidebar:
     
     st.markdown("### ⚙️ Configuration")
     
-    # API Key Handling (Secrets/Env)
-    try:
-        if "GEMINI_API_KEY" in st.secrets:
-            api_key = st.secrets["GEMINI_API_KEY"]
-        else:
-            api_key = os.getenv("GEMINI_API_KEY", "")
-    except FileNotFoundError:
-        # Fallback for environments without secrets.toml (like Hugging Face Spaces)
-        api_key = os.getenv("GEMINI_API_KEY", "")
+    # API Key Handling (Environment Variable)
+    api_key = os.getenv("GEMINI_API_KEY", "")
 
     if not api_key:
-        st.error("Missing GEMINI_API_KEY. Please set it in .streamlit/secrets.toml (local) or Space Settings (cloud).")
+        st.error("Missing GEMINI_API_KEY. Please set it as an environment variable in your Hugging Face Space settings.")
     
     st.divider()
     
